@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>X O Online - تحدي الأصدقاء</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700;900&display=swap');
+        body {
+            font-family: 'Tajawal', sans-serif;
+            background-color: #020617;
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+        .board-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+        }
+        .cell-btn {
+            aspect-ratio: 1 / 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            font-weight: 900;
+            border-radius: 1.5rem;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            background-color: #0f172a;
+        }
+        .cell-btn:hover:not(:disabled) { background-color: #1e293b; transform: translateY(-2px); }
+        .cell-x { background-color: #2563eb !important; color: white; }
+        .cell-o { background-color: #9333ea !important; color: white; }
+        .status-overlay { animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center p-4">
+
+    <div id="app" class="w-full max-w-md flex flex-col items-center">
+        <!-- Loading State -->
+        <div id="loading" class="mt-32 flex flex-col items-center gap-6">
+            <i class="fas fa-circle-notch fa-spin text-blue-500 text-6xl"></i>
+            <p class="text-xl font-bold tracking-wide">جاري الاتصال بالسيرفر...</p>
+        </div>
+
+        <!-- Main Menu -->
+        <div id="main-menu" class="hidden w-full max-w-sm space-y-8 mt-12">
+            <header class="text-center">
+                <h1 class="text-5xl font-black bg-gradient-to-r from-blue-400 to-purple-500 bg-clip-text text-transparent mb-2">X O</h1>
+                <p class="text-slate-500 font-bold uppercase tracking-widest text-sm">Online Challenge</p>
+            </header>
+            
+            <div class="bg-slate-900/50 backdrop-blur-xl p-8 rounded-[2.5rem] border border-slate-800 shadow-2xl text-center">
+                <button onclick="createRoom()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-black py-5 rounded-2xl transition-all mb-6 active:scale-95 flex items-center justify-center gap-3">
+                    <i class="fas fa-plus-circle"></i> إنشاء غرفة جديدة
+                </button>
+
+                <div class="relative group">
+                    <input type="text" id="roomInput" placeholder="أدخل رمز الغرفة..." 
+                           class="w-full bg-slate-950 border-2 border-slate-800 rounded-2xl px-4 py-5 focus:outline-none focus:border-purple-500 text-center uppercase tracking-[0.3em] font-black">
+                    <button onclick="joinRoom(document.getElementById('roomInput').value)" class="absolute left-3 top-1/2 -translate-y-1/2 bg-slate-800 p-3 rounded-xl hover:bg-slate-700 transition-colors text-yellow-400">
+                        <i class="fas fa-arrow-left"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Game Arena -->
+        <div id="game-arena" class="hidden w-full space-y-6">
+            <header class="w-full flex justify-between items-center bg-slate-900 p-4 rounded-2xl border border-slate-800 shadow-lg">
+                <div class="bg-slate-950 p-2 px-4 rounded-xl border border-slate-800">
+                    <span class="text-[10px] text-slate-500 font-black block uppercase mb-1">رمز الغرفة</span>
+                    <div class="flex items-center gap-2">
+                        <span id="displayRoomId" class="text-xl font-mono font-black text-blue-400">-----</span>
+                        <button onclick="copyRoomId()" class="text-slate-600 hover:text-white"><i class="fas fa-copy text-sm"></i></button>
+                    </div>
+                </div>
+                <button onclick="exitRoom()" class="w-12 h-12 flex items-center justify-center rounded-xl bg-slate-800 text-slate-400 hover:bg-red-500/20 hover:text-red-400 transition-all">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </header>
+
+            <div class="grid grid-cols-2 gap-4">
+                <div id="pX-card" class="p-4 rounded-2xl border-2 border-transparent bg-slate-900 transition-all">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center font-black text-white">X</div>
+                        <span id="pX-name" class="text-sm font-black text-slate-200">...</span>
+                    </div>
+                </div>
+                <div id="pO-card" class="p-4 rounded-2xl border-2 border-transparent bg-slate-900 transition-all">
+                    <div id="pO-content"></div>
+                </div>
+            </div>
+
+            <div id="board" class="board-grid">
+                <button onclick="makeMove(0)" class="cell-btn" id="cell-0"></button>
+                <button onclick="makeMove(1)" class="cell-btn" id="cell-1"></button>
+                <button onclick="makeMove(2)" class="cell-btn" id="cell-2"></button>
+                <button onclick="makeMove(3)" class="cell-btn" id="cell-3"></button>
+                <button onclick="makeMove(4)" class="cell-btn" id="cell-4"></button>
+                <button onclick="makeMove(5)" class="cell-btn" id="cell-5"></button>
+                <button onclick="makeMove(6)" class="cell-btn" id="cell-6"></button>
+                <button onclick="makeMove(7)" class="cell-btn" id="cell-7"></button>
+                <button onclick="makeMove(8)" class="cell-btn" id="cell-8"></button>
+            </div>
+
+            <div id="gameStatus" class="text-center font-bold text-slate-400 animate-pulse"></div>
+
+            <div id="result-overlay" class="hidden bg-slate-900 p-8 rounded-[2rem] border-2 border-slate-800 shadow-2xl text-center space-y-6 status-overlay">
+                <div class="inline-flex p-6 rounded-full bg-slate-800">
+                    <i class="fas fa-trophy text-yellow-400 text-5xl" id="result-icon"></i>
+                </div>
+                <h2 id="result-text" class="text-3xl font-black">انتهت اللعبة!</h2>
+                <button onclick="resetGame()" class="w-full bg-green-600 hover:bg-green-500 text-white py-4 rounded-2xl font-black transition-all flex items-center justify-center gap-3 active:scale-95">
+                    <i class="fas fa-play"></i> جولة جديدة
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, updateDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyAT_CFMNZzRzVVkxXos4BLtncZRPrYZOEA",
+            authDomain: "xoplay-ab0c4.firebaseapp.com",
+            projectId: "xoplay-ab0c4",
+            storageBucket: "xoplay-ab0c4.firebasestorage.app",
+            messagingSenderId: "939855388295",
+            appId: "1:939855388295:web:3b7bf61b08bd8549b9a222",
+            measurementId: "G-LE89BKV4XK"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = 'xo-multiplayer-v1';
+
+        let currentUser = null;
+        let currentRoomId = null;
+        let currentGameData = null;
+        let unsubscribeRoom = null;
+
+        onAuthStateChanged(auth, (user) => {
+            currentUser = user;
+            if (user) {
+                document.getElementById('loading').classList.add('hidden');
+                document.getElementById('main-menu').classList.remove('hidden');
+            } else {
+                signInAnonymously(auth);
+            }
+        });
+
+        window.createRoom = async () => {
+            const rid = Math.random().toString(36).substring(2, 7).toUpperCase();
+            const initialData = {
+                board: Array(9).fill(null),
+                xIsNext: true,
+                playerX: currentUser.uid,
+                playerO: null,
+                status: 'waiting',
+                winner: null,
+                createdAt: Date.now()
+            };
+            await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'rooms', rid), initialData);
+            enterArena(rid);
+        };
+
+        window.joinRoom = (id) => {
+            const rid = id.trim().toUpperCase();
+            if (rid) enterArena(rid);
+        };
+
+        function enterArena(rid) {
+            currentRoomId = rid;
+            document.getElementById('main-menu').classList.add('hidden');
+            document.getElementById('game-arena').classList.remove('hidden');
+            document.getElementById('displayRoomId').innerText = rid;
+            if (unsubscribeRoom) unsubscribeRoom();
+            unsubscribeRoom = onSnapshot(doc(db, 'artifacts', appId, 'public', 'data', 'rooms', rid), (docSnap) => {
+                if (docSnap.exists()) {
+                    currentGameData = docSnap.data();
+                    renderGame();
+                } else {
+                    exitRoom();
+                }
+            });
+        }
+
+        window.exitRoom = () => {
+            if (unsubscribeRoom) unsubscribeRoom();
+            currentRoomId = null;
+            document.getElementById('game-arena').classList.add('hidden');
+            document.getElementById('main-menu').classList.remove('hidden');
+        };
+
+        function renderGame() {
+            const data = currentGameData;
+            const myId = currentUser.uid;
+            document.getElementById('pX-name').innerText = data.playerX === myId ? 'أنت (X)' : 'الخصم (X)';
+            document.getElementById('pX-card').style.borderColor = data.xIsNext ? '#2563eb' : 'transparent';
+            document.getElementById('pX-card').style.opacity = data.xIsNext ? '1' : '0.4';
+
+            const pOContent = document.getElementById('pO-content');
+            const cardO = document.getElementById('pO-card');
+            if (!data.playerO) {
+                pOContent.innerHTML = `<button onclick="joinAsO()" class="w-full py-1"><p class="text-[10px] font-black text-slate-500">انتظار خصم...</p></button>`;
+                cardO.className = "p-4 rounded-2xl border-2 border-dashed border-slate-700 bg-slate-900/50";
+            } else {
+                const isMeO = data.playerO === myId;
+                pOContent.innerHTML = `<div class="flex items-center gap-3"><div class="w-8 h-8 rounded-lg bg-purple-600 flex items-center justify-center font-black text-white">O</div><span class="text-sm font-black text-slate-200">${isMeO ? 'أنت (O)' : 'الخصم (O)'}</span></div>`;
+                cardO.className = "p-4 rounded-2xl border-2 border-transparent bg-slate-900";
+                cardO.style.borderColor = !data.xIsNext ? '#9333ea' : 'transparent';
+                cardO.style.opacity = !data.xIsNext ? '1' : '0.4';
+            }
+
+            data.board.forEach((cell, i) => {
+                const btn = document.getElementById(`cell-${i}`);
+                btn.innerText = cell || '';
+                btn.className = `cell-btn ${cell === 'X' ? 'cell-x' : (cell === 'O' ? 'cell-o' : '')}`;
+                btn.disabled = !!cell || !!data.winner || data.status === 'waiting';
+            });
+
+            const statusText = document.getElementById('gameStatus');
+            const overlay = document.getElementById('result-overlay');
+            if (data.winner || data.status === 'draw') {
+                statusText.classList.add('hidden');
+                overlay.classList.remove('hidden');
+                document.getElementById('result-text').innerText = data.winner ? `فاز اللاعب ${data.winner}!` : 'تعادل!';
+            } else {
+                overlay.classList.add('hidden');
+                statusText.classList.remove('hidden');
+                statusText.innerText = data.status === 'waiting' ? 'شارك الرمز مع صديق' : (data.xIsNext ? 'دور X' : 'دور O');
+            }
+        }
+
+        window.joinAsO = async () => {
+            if (!currentGameData.playerO && currentUser.uid !== currentGameData.playerX) {
+                await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId), {
+                    playerO: currentUser.uid, status: 'playing'
+                });
+            }
+        };
+
+        window.makeMove = async (i) => {
+            const data = currentGameData;
+            const mySymbol = currentUser.uid === data.playerX ? 'X' : (currentUser.uid === data.playerO ? 'O' : null);
+            const turnSymbol = data.xIsNext ? 'X' : 'O';
+            if (mySymbol !== turnSymbol || data.board[i] || data.winner) return;
+            const newBoard = [...data.board];
+            newBoard[i] = mySymbol;
+            const winner = calculateWinner(newBoard);
+            await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId), {
+                board: newBoard, xIsNext: !data.xIsNext, winner: winner,
+                status: winner ? 'finished' : (newBoard.every(s => s) ? 'draw' : 'playing')
+            });
+        };
+
+        window.resetGame = async () => {
+            await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId), {
+                board: Array(9).fill(null), xIsNext: true, winner: null, status: 'playing'
+            });
+        };
+
+        window.copyRoomId = () => {
+            const el = document.createElement('textarea');
+            el.value = currentRoomId;
+            document.body.appendChild(el);
+            el.select();
+            document.execCommand('copy');
+            document.body.removeChild(el);
+            alert('تم نسخ الرمز!');
+        };
+
+        function calculateWinner(sq) {
+            const lines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+            for (let [a,b,c] of lines) { if (sq[a] && sq[a] === sq[b] && sq[a] === sq[c]) return sq[a]; }
+            return null;
+        }
+    </script>
+</body>
+</html>
+
